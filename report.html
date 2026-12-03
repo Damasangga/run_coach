@@ -1,0 +1,145 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Run Coach — Laporan Latihan</title>
+<style>
+:root{--bg:#f3f5ff;--cd:#fff;--tx:#1b2430;--mu:#68738a;--ac:#365cf5;--ok:#2faa6e;--wa:#f08a24;--bad:#ef4444;--line:#e6e9f2;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#101522;--cd:#1a2233;--tx:#eef2ff;--mu:#a4aec4;--ac:#7794ff;--ok:#4cc98a;--wa:#ffb454;--bad:#ff7070;--line:#30394d;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:980px;margin:0 auto;padding:20px clamp(14px,3vw,32px) 60px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}h1{margin:0;font-size:1.6rem;letter-spacing:-.03em}.mu{color:var(--mu);font-size:.9rem}
+.bar{display:flex;gap:8px;flex-wrap:wrap}.bar a,.bar button{padding:9px 14px;border:0;border-radius:10px;background:linear-gradient(120deg,var(--ac),#7858ec);color:#fff;font:inherit;font-weight:650;cursor:pointer;text-decoration:none}.bar a{background:var(--cd);color:var(--tx);border:1px solid var(--line)}
+.card{background:var(--cd);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin:12px 0;break-inside:avoid}.card h2{margin:0 0 10px;font-size:.8rem;color:var(--mu);text-transform:uppercase;letter-spacing:.07em}
+.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.kp div{background:var(--bg);border-radius:12px;padding:10px 12px}.kp span{font-size:.78rem;color:var(--mu)}.kp b{display:block;font-size:1.4rem;letter-spacing:-.03em}.kp small{color:var(--mu);font-size:.75rem}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.g2 .card{margin:0}
+table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mu);font-weight:600;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:.8rem;font-weight:650;color:#fff}.ok{background:var(--ok)}.wa{background:var(--wa)}.bad{background:var(--bad)}.lo{background:#6b7a99}
+.stack{display:flex;height:22px;border-radius:8px;overflow:hidden;margin:6px 0}.stack i{display:block;height:100%}
+ul{margin:6px 0;padding-left:20px}li{margin:3px 0}.foot{font-size:.78rem;color:var(--mu);margin-top:18px}
+@media(max-width:700px){.kp{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}}
+@media print{:root{--bg:#f4f5f8;--cd:#fff;--tx:#111;--mu:#555;--line:#ddd;color-scheme:light}body{background:#fff;font-size:12px}.bar{display:none}main{padding:0;max-width:none}.card{padding:10px 12px;margin:8px 0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{margin:12mm}}
+</style></head><body><main id="r"></main>
+<script src="data.js"></script><script src="plan.js"></script>
+<script>
+const RACE_D="2027-06-13",TARGET=4.5*3600,DAY=864e5;
+const dt=s=>new Date(s+"T00:00"),ago=n=>iso(addD(dt(today),-n));
+const sum=(a,f)=>a.reduce((x,y)=>x+f(y),0);
+const fmtT=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+":"+pad(m):m)+":"+pad(x)};
+const fD=s=>dt(s).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"});
+const inR=(a,b)=>runs.filter(r=>r.d>a&&r.d<=b);
+const avgPace=rs=>{const k=sum(rs,r=>r.km);return k?sum(rs,r=>r.pace*r.km)/k:0};
+const avgHr=rs=>{const h=rs.filter(r=>r.hr);return h.length?Math.round(sum(h,r=>r.hr*r.km)/sum(h,r=>r.km)):null};
+
+// Daniels VDOT dari jarak (m) dan waktu (detik)
+function vdot(m,sec){const t=sec/60,v=m/t,vo2=-4.6+.182258*v+.000104*v*v,pct=.8+.1894393*Math.exp(-.012778*t)+.2989558*Math.exp(-.1932605*t);return vo2/pct}
+const riegel=(t1,d1,d2)=>t1*Math.pow(d2/d1,1.06);
+const DIST={"5K":5000,"10K":10000,"Half Marathon":21097.5,"Marathon":42195};
+
+// --- Periode
+const end=today,w7=inR(ago(7),end),w28=inR(ago(28),end),prev7=inR(ago(14),ago(7));
+const km7=sum(w7,r=>r.km),km28=sum(w28,r=>r.km),kmPrev=sum(prev7,r=>r.km);
+
+// --- ACWR (beban = km; akut 7 hari vs rata-rata mingguan 28 hari)
+const chronic=km28/4,acwr=chronic?km7/chronic:null;
+const acwrLbl=acwr==null?["lo","Belum cukup data"]:acwr<.8?["lo","Di bawah beban biasa"]:acwr<=1.3?["ok","Zona aman"]:acwr<=1.5?["wa","Waspada"]:["bad","Lonjakan berisiko"];
+const chg=kmPrev?(km7-kmPrev)/kmPrev:null;
+const chgLbl=chg==null?"—":chg<-.1?"turun":chg<=.1?"stabil":chg<=.3?"naik":"naik tajam";
+
+// --- Distribusi intensitas (HR, 28 hari): easy ≤ Z2 atas, moderat ≤165, keras >165
+const hrR=w28.filter(r=>r.hr),hk=sum(hrR,r=>r.km)||1;
+const easy=sum(hrR.filter(r=>r.hr<=Z2[1]),r=>r.km)/hk,mod=sum(hrR.filter(r=>r.hr>Z2[1]&&r.hr<=165),r=>r.km)/hk,hard=sum(hrR.filter(r=>r.hr>165),r=>r.km)/hk;
+
+// --- Kebugaran: VDOT terbaik dari PR, prediksi Riegel
+const pr=D.pr,vd=Object.entries(pr).filter(([k])=>DIST[k]).map(([k,v])=>({k,v:vdot(DIST[k],prs(v)),t:prs(v)}));
+const best=vd.reduce((a,b)=>b.v>a.v?b:a,vd[0]);
+const hm=pr["Half Marathon"]?prs(pr["Half Marathon"]):null;
+const predM=hm?riegel(hm,DIST["Half Marathon"],DIST.Marathon):null;
+
+// --- Kepatuhan rencana (4 minggu terakhir, sesi yang sudah lewat)
+const past=P.filter(s=>s.date>ago(28)&&s.date<=today),st=past.map(s=>status(s,D.runs,D.others||[],today));
+const cnt=k=>st.filter(x=>x==k).length,adh=past.length?cnt("done")/past.length:null;
+const wkPlan={};P.forEach(s=>{if(s.type!="str"){const d=dt(s.date);d.setDate(d.getDate()-((d.getDay()+6)%7));const k=iso(d);wkPlan[k]=(wkPlan[k]||0)+s.km}});
+const weeks=Object.keys({...wk,...wkPlan}).filter(k=>k<=today).sort().slice(-6);
+
+// --- Bulanan (6 bulan)
+const mo={};runs.forEach(r=>{const k=r.d.slice(0,7);(mo[k]=mo[k]||[]).push(r)});
+const months=Object.keys(mo).sort().slice(-6);
+
+// --- Rekor latihan
+const longest=runs.reduce((a,r)=>r.km>a.km?r:a,runs[0]);
+const long28=w28.length?Math.max(...w28.map(r=>r.km)):0;
+
+// --- Minggu depan
+const cw=currentWeek(),nextWk=P.filter(s=>s.date>today).slice(0,7);
+const daysLeft=Math.ceil((dt(RACE_D)-dt(today))/DAY);
+
+// --- Insight berbasis aturan
+const ins=[];
+if(acwr!=null&&acwr>1.5)ins.push(["bad",`ACWR ${acwr.toFixed(2)}: volume 7 hari jauh di atas rata-rata 4 minggu. Kurangi intensitas minggu ini untuk menekan risiko cedera.`]);
+else if(acwr!=null&&acwr>1.3)ins.push(["wa",`ACWR ${acwr.toFixed(2)}: kenaikan beban cukup cepat. Jangan tambah jarak di luar rencana.`]);
+else if(acwr!=null&&acwr<.8&&km28>0)ins.push(["lo",`ACWR ${acwr.toFixed(2)}: minggu ini lebih ringan dari biasanya. Wajar di minggu recovery; kalau bukan, kembali ke rencana bertahap.`]);
+if(hrR.length&&easy<.7)ins.push(["wa",`Hanya ${Math.round(easy*100)}% km di Zona 2 (target ±80%). Pelankan easy run sampai HR ≤ ${Z2[1]} bpm.`]);
+else if(hrR.length)ins.push(["ok",`${Math.round(easy*100)}% km di Zona 2: distribusi intensitas sudah mendekati pola 80/20.`]);
+if(adh!=null&&adh<.7)ins.push(["wa",`Kepatuhan rencana 4 minggu ${Math.round(adh*100)}%. Prioritaskan long run dan easy run; sesi yang terlewat jangan ditumpuk.`]);
+if(predM&&predM>TARGET)ins.push(["lo",`Prediksi Riegel dari HM: ${fmtT(predM)}, di atas target 4:30:00. Butuh peningkatan HM ke sekitar ${fmtT(riegel(TARGET,DIST.Marathon,DIST["Half Marathon"]))}, atau long run yang lebih panjang.`]);
+else if(predM)ins.push(["ok",`Prediksi Riegel dari HM: ${fmtT(predM)}, sesuai target 4:30:00. Riegel cenderung optimis untuk marathon pertama; tetap bangun long run sampai 30 km.`]);
+const strW=(D.others||[]).filter(o=>o.d>ago(28)).length;
+if(strW<4)ins.push(["wa",`Strength baru ${strW}× dalam 4 minggu terakhir (rencana 2×/minggu).`]);
+
+// --- Render
+const pill=([c,t])=>`<span class="pill ${c}">${t}</span>`;
+const kpi=(l,v,s)=>`<div><span>${l}</span><b>${v}</b><small>${s||""}</small></div>`;
+const H=`
+<div class="top"><div><h1>📋 Laporan Latihan — ${D.athlete}</h1>
+<div class="mu">Periode ${fD(ago(27))} – ${fD(today)} · Minggu ${cw}/30 (${phase(Math.max(1,cw))}) · ${daysLeft} hari menuju marathon ${fD(RACE_D)} · data Strava diperbarui ${fD(D.updated)}</div></div>
+<div class="bar"><a href="./">← Dashboard</a><button onclick="print()">Cetak / PDF</button><button onclick="md()">Unduh Markdown</button></div></div>
+
+<div class="card"><h2>Ringkasan 7 hari</h2><div class="kp">
+${kpi("Jarak",km7.toFixed(1)+" km",`minggu sebelumnya ${kmPrev.toFixed(1)} km (${chgLbl})`)}
+${kpi("Jumlah lari",w7.length,`28 hari: ${w28.length} lari, ${km28.toFixed(1)} km`)}
+${kpi("Pace rata-rata",w7.length?fp(avgPace(w7))+"/km":"—","28 hari: "+(w28.length?fp(avgPace(w28))+"/km":"—"))}
+${kpi("HR rata-rata",avgHr(w7)?avgHr(w7)+" bpm":"—",`Zona 2: ${Z2[0]}–${Z2[1]} bpm`)}
+</div></div>
+
+<div class="g2">
+<div class="card"><h2>Beban latihan (ACWR)</h2>
+<p style="margin:0"><b style="font-size:1.6rem">${acwr==null?"—":acwr.toFixed(2)}</b> ${pill(acwrLbl)}</p>
+<p class="mu">Akut 7 hari ${km7.toFixed(1)} km ÷ rata-rata mingguan 28 hari ${chronic.toFixed(1)} km. Zona aman 0,8–1,3; di atas 1,5 risiko cedera naik (Gabbett 2016).</p></div>
+<div class="card"><h2>Distribusi intensitas (28 hari, berdasarkan HR)</h2>
+${hrR.length?`<div class="stack"><i style="width:${easy*100}%;background:var(--ok)"></i><i style="width:${mod*100}%;background:var(--wa)"></i><i style="width:${hard*100}%;background:var(--bad)"></i></div>
+<p class="mu" style="margin:0">🟢 Easy ≤${Z2[1]} bpm <b>${Math.round(easy*100)}%</b> · 🟠 Moderat ≤165 <b>${Math.round(mod*100)}%</b> · 🔴 Keras &gt;165 <b>${Math.round(hard*100)}%</b><br>Ideal polarized: 80 / 10 / 10 (Seiler 2010). Dihitung per km dari HR rata-rata tiap lari.</p>`:`<p class="mu">Belum ada lari dengan data HR dalam 28 hari.</p>`}</div>
+</div>
+
+<div class="card"><h2>Rencana vs aktual (6 minggu)</h2><table><tr><th>Minggu mulai</th><th class="n">Rencana</th><th class="n">Aktual</th><th class="n">%</th><th class="n">Lari</th><th class="n">Pace</th><th class="n">HR</th></tr>
+${weeks.map(k=>{const rs=runs.filter(r=>r.d>=k&&r.d<iso(addD(dt(k),7))),a=wk[k]||0,p=wkPlan[k]||0,q=p?a/p:null;
+return `<tr><td>${fD(k)}</td><td class="n">${p?p.toFixed(0)+" km":"—"}</td><td class="n">${a.toFixed(1)} km</td><td class="n">${q==null?"—":pill([q>=.9?"ok":q>=.7?"wa":"bad",Math.round(q*100)+"%"])}</td><td class="n">${rs.length}</td><td class="n">${rs.length?fp(avgPace(rs)):"—"}</td><td class="n">${avgHr(rs)||"—"}</td></tr>`}).join("")}
+</table>
+<p class="mu">Sesi 4 minggu terakhir: ✅ ${cnt("done")} selesai · 🟡 ${cnt("part")} parsial · ❌ ${cnt("miss")} terlewat${adh!=null?` · kepatuhan <b>${Math.round(adh*100)}%</b>`:""}. Strength tercatat ${strW}×.</p></div>
+
+<div class="g2">
+<div class="card"><h2>Kebugaran &amp; prediksi</h2>
+<p style="margin:0">VDOT efektif <b style="font-size:1.4rem">${best?best.v.toFixed(1):"—"}</b> <span class="mu">(dari PR ${best?best.k:""}, rumus Daniels)</span></p>
+<table><tr><th>Jarak</th><th class="n">PR</th><th class="n">Prediksi dari HM (Riegel)</th></tr>
+${Object.keys(DIST).map(k=>`<tr><td>${k}</td><td class="n">${pr[k]||"—"}</td><td class="n">${hm?fmtT(riegel(hm,DIST["Half Marathon"],DIST[k])):"—"}</td></tr>`).join("")}
+</table><p class="mu">Target marathon 4:30:00 (pace ${fp(TARGET/42.195)}/km).</p></div>
+<div class="card"><h2>Rekor &amp; volume bulanan</h2>
+<p style="margin:0 0 6px">Long run terjauh: <b>${longest.km.toFixed(1)} km</b> (${fD(longest.d)}) · 28 hari: <b>${long28.toFixed(1)} km</b></p>
+<table><tr><th>Bulan</th><th class="n">Km</th><th class="n">Lari</th><th class="n">Pace</th></tr>
+${months.map(m=>`<tr><td>${dt(m+"-01").toLocaleDateString("id-ID",{month:"short",year:"numeric"})}</td><td class="n">${sum(mo[m],r=>r.km).toFixed(1)}</td><td class="n">${mo[m].length}</td><td class="n">${fp(avgPace(mo[m]))}</td></tr>`).join("")}
+</table></div>
+</div>
+
+<div class="card"><h2>Catatan coach</h2><ul>${ins.map(([c,t])=>`<li>${pill([c,c=="ok"?"Baik":c=="wa"?"Perhatian":c=="bad"?"Risiko":"Info"])} ${t}</li>`).join("")}</ul></div>
+
+<div class="card"><h2>7 sesi berikutnya</h2><table><tr><th>Tanggal</th><th>Sesi</th><th class="n">Km</th><th>Inti</th></tr>
+${nextWk.map(s=>`<tr><td>${fD(s.date)} ${s.time}</td><td>${s.t}</td><td class="n">${s.km||"—"}</td><td class="mu">${(s.steps[1]||s.steps[0]).replace(/^Inti: /,"")}</td></tr>`).join("")}
+</table></div>
+<p class="foot">Dibuat otomatis dari data Strava. ACWR memakai km sebagai ukuran beban karena data RPE/durasi per zona tidak tersedia. Prediksi adalah estimasi, bukan jaminan. Laporan ini bukan saran medis; konsultasikan nyeri atau cedera ke fisioterapis.</p>`;
+document.getElementById("r").innerHTML=H;
+
+// --- Ekspor Markdown
+window.md=()=>{const L=[`# Laporan Latihan — ${D.athlete}`,`Periode ${fD(ago(27))} – ${fD(today)} · Minggu ${cw}/30 · ${daysLeft} hari menuju marathon ${fD(RACE_D)}`,"",
+"## Ringkasan 7 hari",`- Jarak: ${km7.toFixed(1)} km (minggu sebelumnya ${kmPrev.toFixed(1)} km, ${chgLbl})`,`- Lari: ${w7.length} · pace ${w7.length?fp(avgPace(w7))+"/km":"—"} · HR ${avgHr(w7)||"—"} bpm`,`- 28 hari: ${w28.length} lari, ${km28.toFixed(1)} km`,"",
+"## Beban & intensitas",`- ACWR: ${acwr==null?"—":acwr.toFixed(2)} (${acwrLbl[1]})`,hrR.length?`- Intensitas 28 hari: easy ${Math.round(easy*100)}% / moderat ${Math.round(mod*100)}% / keras ${Math.round(hard*100)}% (ideal 80/10/10)`:"- Intensitas: tidak ada data HR","",
+"## Rencana vs aktual","| Minggu | Rencana | Aktual |","|---|---:|---:|",...weeks.map(k=>`| ${k} | ${(wkPlan[k]||0).toFixed(0)} km | ${(wk[k]||0).toFixed(1)} km |`),`Kepatuhan 4 minggu: ${adh==null?"—":Math.round(adh*100)+"%"} (✅ ${cnt("done")} · 🟡 ${cnt("part")} · ❌ ${cnt("miss")}), strength ${strW}×`,"",
+"## Kebugaran",`- VDOT efektif: ${best?best.v.toFixed(1):"—"}`,...Object.keys(DIST).map(k=>`- ${k}: PR ${pr[k]||"—"} · prediksi ${hm?fmtT(riegel(hm,DIST["Half Marathon"],DIST[k])):"—"}`),`- Long run terjauh: ${longest.km.toFixed(1)} km`,"",
+"## Catatan coach",...ins.map(i=>"- "+i[1]),"","## 7 sesi berikutnya",...nextWk.map(s=>`- ${s.date} ${s.time} — ${s.t}${s.km?" "+s.km+" km":""}`)];
+const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([L.join("\n")],{type:"text/markdown"}));a.download=`laporan-latihan-${today}.md`;a.click()};
+</script></body></html>
